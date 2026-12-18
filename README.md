@@ -15,6 +15,15 @@ By default the UI will be served locally but actions will be deployed and served
 
 For more information on the difference between `aio app run` and `aio app dev`, see [here](https://developer.adobe.com/app-builder/docs/guides/development/#aio-app-dev-vs-aio-app-run)
 
+The products endpoint allows browser requests from `http://localhost:3000`, including
+preflight requests to the products URL. Restart `aio app dev` after changing action
+code or configuration, and redeploy for changes to take effect on Runtime. If your
+browser does not trust the local HTTPS certificate, visit the local app URL and
+trust the development certificate before calling the endpoint.
+
+The products action currently has Adobe authentication disabled; CORS is not
+authentication, so do not expose this configuration publicly without securing it.
+
 ## Test & Coverage
 
 - Run `aio app test` to run unit tests for ui and actions

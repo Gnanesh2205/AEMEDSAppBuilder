@@ -1,6 +1,5 @@
 const { Core } = require('@adobe/aio-sdk');
- 
-const ALLOWED_ORIGIN = 'http://localhost:3000';
+const options = require('./options');
  
 let products = [
   { id: 1, name: 'Millet Cookies', price: 120, category: 'Snacks' },
@@ -13,7 +12,7 @@ function response(statusCode, body) {
     statusCode,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+      'Access-Control-Allow-Origin': 'http://localhost:3000',
       'Vary': 'Origin'
     },
     body
@@ -83,6 +82,10 @@ async function main(params) {
     ).toUpperCase();
  
     logger.info(`Products API: ${method}`);
+
+    if (method === 'OPTIONS') {
+      return options.main();
+    }
  
     // READ: all products or one product
     if (method === 'GET') {

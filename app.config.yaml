@@ -84,8 +84,9 @@ application:
             inputs:
               LOG_LEVEL: debug
             annotations:
-              require-adobe-auth: true
+              require-adobe-auth: false
               final: true
+              web-custom-options: true
           products-options:
             function: actions/products/options.js
             web: 'yes'
