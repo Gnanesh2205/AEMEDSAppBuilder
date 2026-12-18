@@ -1,0 +1,88 @@
+application:
+  actions: actions
+  web: web-src
+  runtimeManifest:
+    packages:
+      AEMEDSAppBuilder:
+        license: Apache-2.0
+        actions:
+          generic:
+            function: actions/generic/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+            annotations:
+              require-adobe-auth: true
+              final: true
+          analytics:
+            function: actions/analytics/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+              companyId: $ANALYTICS_COMPANY_ID
+              apiKey: $SERVICE_API_KEY
+            annotations:
+              require-adobe-auth: true
+              final: true
+          workers:
+            function: actions/workers/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            limits:
+              concurrency: 10
+            annotations:
+              require-adobe-auth: true
+          campain-standerds:
+            function: actions/campain-standerds/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+              tenant: $CAMPAIGN_STANDARD_TENANT
+              apiKey: $SERVICE_API_KEY
+            annotations:
+              require-adobe-auth: true
+              final: true
+          customer-profile:
+            function: actions/customer-profile/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+              tenant: $CUSTOMER_PROFILE_TENANT
+              apiKey: $SERVICE_API_KEY
+            annotations:
+              require-adobe-auth: true
+              final: true
+          target:
+            function: actions/target/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+              tenant: $TARGET_TENANT
+              apiKey: $SERVICE_API_KEY
+            annotations:
+              require-adobe-auth: true
+              final: true
+          publish-events:
+            function: actions/publish-events/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+              apiKey: $SERVICE_API_KEY
+            annotations:
+              require-adobe-auth: true
+              final: true
+          products:
+            function: actions/products/index.js
+            web: 'yes'
+            runtime: nodejs:22
+            inputs:
+              LOG_LEVEL: debug
+            annotations:
+              require-adobe-auth: true
+              final: true
