@@ -1,7 +1,7 @@
 const { Core } = require('@adobe/aio-sdk');
  
-// Demo storage. Data is temporary and can reset
-// when Runtime instances restart.
+const ALLOWED_ORIGIN = 'http://localhost:3000';
+ 
 let products = [
   { id: 1, name: 'Millet Cookies', price: 120, category: 'Snacks' },
   { id: 2, name: 'Ragi Flour', price: 80, category: 'Flour' },
@@ -12,17 +12,29 @@ function response(statusCode, body) {
   return {
     statusCode,
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
+      'Vary': 'Origin'
     },
     body
   };
+}
+ 
+function getId(params) {
+  if (params.id !== undefined) {
+    return Number(params.id);
+  }
+ 
+  const query = new URLSearchParams(params.__ow_query || '');
+  const id = query.get('id');
+ 
+  return id === null ? NaN : Number(id);
 }
  
 function getBody(params) {
   let body = params.__ow_body ?? params.body;
  
   if (typeof body === 'string') {
-    // Runtime can provide a base64-encoded JSON body.
     try {
       body = JSON.parse(body);
     } catch {
@@ -36,8 +48,6 @@ function getBody(params) {
     }
   }
  
-  // Supports the local App Builder dev server
-  // when request properties are passed individually.
   if (body === undefined) {
     body = {
       name: params.name,
@@ -49,20 +59,12 @@ function getBody(params) {
   return body;
 }
  
-function getId(params) {
-  if (params.id !== undefined) {
-    return Number(params.id);
-  }
- 
-  const query = new URLSearchParams(params.__ow_query || '');
-  return Number(query.get('id'));
-}
- 
 function validProduct(data) {
   return (
     data &&
     typeof data.name === 'string' &&
     data.name.trim() !== '' &&
+    data.price !== undefined &&
     Number.isFinite(Number(data.price)) &&
     Number(data.price) > 0 &&
     typeof data.category === 'string' &&
@@ -82,10 +84,22 @@ async function main(params) {
  
     logger.info(`Products API: ${method}`);
  
-    // READ: Get all products or one product
+    // READ: all products or one product
     if (method === 'GET') {
-      if (params.id !== undefined || (params.__ow_query || '').includes('id=')) {
+      const hasId =
+        params.id !== undefined ||
+        new URLSearchParams(params.__ow_query || '').has('id');
+ 
+      if (hasId) {
         const id = getId(params);
+ 
+        if (!Number.isInteger(id)) {
+          return response(400, {
+            success: false,
+            message: 'A valid product ID is required'
+          });
+        }
+ 
         const product = products.find(item => item.id === id);
  
         if (!product) {
@@ -108,7 +122,7 @@ async function main(params) {
       });
     }
  
-    // CREATE: Add a product
+    // CREATE
     if (method === 'POST') {
       const body = getBody(params);
  
@@ -120,7 +134,7 @@ async function main(params) {
       }
  
       const newProduct = {
-        id: Math.max(0, ...products.map(p => p.id)) + 1,
+        id: Math.max(0, ...products.map(item => item.id)) + 1,
         name: body.name.trim(),
         price: Number(body.price),
         category: body.category.trim()
@@ -135,9 +149,17 @@ async function main(params) {
       });
     }
  
-    // UPDATE: Modify an existing product
+    // UPDATE
     if (method === 'PUT') {
       const id = getId(params);
+ 
+      if (!Number.isInteger(id)) {
+        return response(400, {
+          success: false,
+          message: 'A valid product ID is required'
+        });
+      }
+ 
       const index = products.findIndex(item => item.id === id);
  
       if (index === -1) {
@@ -170,9 +192,17 @@ async function main(params) {
       });
     }
  
-    // DELETE: Remove a product
+    // DELETE
     if (method === 'DELETE') {
       const id = getId(params);
+ 
+      if (!Number.isInteger(id)) {
+        return response(400, {
+          success: false,
+          message: 'A valid product ID is required'
+        });
+      }
+ 
       const index = products.findIndex(item => item.id === id);
  
       if (index === -1) {

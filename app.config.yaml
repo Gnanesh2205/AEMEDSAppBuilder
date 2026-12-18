@@ -86,3 +86,9 @@ application:
             annotations:
               require-adobe-auth: true
               final: true
+          products-options:
+            function: actions/products/options.js
+            web: 'yes'
+            runtime: nodejs:22
+            annotations:
+              web-custom-options: true
