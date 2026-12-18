@@ -1,30 +1,73 @@
 const { Core } = require('@adobe/aio-sdk');
  
-const ALLOWED_ORIGIN = 'http://localhost:3000';
- 
+// Demo storage. Data is temporary and can reset
+// when Runtime instances restart.
 let products = [
   { id: 1, name: 'Millet Cookies', price: 120, category: 'Snacks' },
   { id: 2, name: 'Ragi Flour', price: 80, category: 'Flour' },
   { id: 3, name: 'Jowar Biscuits', price: 100, category: 'Snacks' }
 ];
  
-function corsHeaders() {
+function response(statusCode, body) {
   return {
-    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Authorization, Content-Type, x-gw-ims-org-id',
-    'Access-Control-Max-Age': '86400',
-    'Vary': 'Origin'
+    statusCode,
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body
   };
 }
  
-function respond(statusCode, body = {}) {
-  return {
-    statusCode,
-    headers: corsHeaders(),
-    body
-  };
+function getBody(params) {
+  let body = params.__ow_body ?? params.body;
+ 
+  if (typeof body === 'string') {
+    // Runtime can provide a base64-encoded JSON body.
+    try {
+      body = JSON.parse(body);
+    } catch {
+      try {
+        body = JSON.parse(
+          Buffer.from(body, 'base64').toString('utf8')
+        );
+      } catch {
+        throw new SyntaxError('Invalid JSON request body');
+      }
+    }
+  }
+ 
+  // Supports the local App Builder dev server
+  // when request properties are passed individually.
+  if (body === undefined) {
+    body = {
+      name: params.name,
+      price: params.price,
+      category: params.category
+    };
+  }
+ 
+  return body;
+}
+ 
+function getId(params) {
+  if (params.id !== undefined) {
+    return Number(params.id);
+  }
+ 
+  const query = new URLSearchParams(params.__ow_query || '');
+  return Number(query.get('id'));
+}
+ 
+function validProduct(data) {
+  return (
+    data &&
+    typeof data.name === 'string' &&
+    data.name.trim() !== '' &&
+    Number.isFinite(Number(data.price)) &&
+    Number(data.price) > 0 &&
+    typeof data.category === 'string' &&
+    data.category.trim() !== ''
+  );
 }
  
 async function main(params) {
@@ -37,132 +80,134 @@ async function main(params) {
       params.__ow_method || 'GET'
     ).toUpperCase();
  
-    logger.info(`Products API called: ${method}`);
+    logger.info(`Products API: ${method}`);
  
-    // Browser CORS preflight
-    if (method === 'OPTIONS') {
-      return {
-        statusCode: 204,
-        headers: corsHeaders()
-      };
-    }
- 
-    // GET products
+    // READ: Get all products or one product
     if (method === 'GET') {
-      let id = params.id;
- 
-      if (id === undefined && params.__ow_query) {
-        const query = new URLSearchParams(params.__ow_query);
-        id = query.get('id');
-      }
- 
-      if (id !== undefined && id !== null && id !== '') {
-        const product = products.find(
-          item => item.id === Number(id)
-        );
+      if (params.id !== undefined || (params.__ow_query || '').includes('id=')) {
+        const id = getId(params);
+        const product = products.find(item => item.id === id);
  
         if (!product) {
-          return respond(404, {
+          return response(404, {
             success: false,
             message: 'Product not found'
           });
         }
  
-        return respond(200, {
+        return response(200, {
           success: true,
           product
         });
       }
  
-      return respond(200, {
+      return response(200, {
         success: true,
         total: products.length,
         products
       });
     }
  
-    // POST a new product
+    // CREATE: Add a product
     if (method === 'POST') {
-      let body;
+      const body = getBody(params);
  
-      if (params.__ow_body !== undefined) {
-        body = params.__ow_body;
- 
-        if (typeof body === 'string') {
-          body = JSON.parse(body);
-        }
-      } else if (params.body !== undefined) {
-        body = params.body;
- 
-        if (typeof body === 'string') {
-          body = JSON.parse(body);
-        }
-      } else {
-        body = {
-          name: params.name,
-          price: params.price,
-          category: params.category
-        };
-      }
- 
-      if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        return respond(400, {
-          success: false,
-          message: 'A valid JSON product object is required'
-        });
-      }
- 
-      const { name, price, category } = body;
- 
-      if (
-        typeof name !== 'string' ||
-        !name.trim() ||
-        !Number.isFinite(Number(price)) ||
-        Number(price) <= 0 ||
-        typeof category !== 'string' ||
-        !category.trim()
-      ) {
-        return respond(400, {
+      if (!validProduct(body)) {
+        return response(400, {
           success: false,
           message: 'Provide a valid name, positive price and category'
         });
       }
  
       const newProduct = {
-        id: Math.max(0, ...products.map(item => item.id)) + 1,
-        name: name.trim(),
-        price: Number(price),
-        category: category.trim()
+        id: Math.max(0, ...products.map(p => p.id)) + 1,
+        name: body.name.trim(),
+        price: Number(body.price),
+        category: body.category.trim()
       };
  
       products.push(newProduct);
  
-      return respond(201, {
+      return response(201, {
         success: true,
         message: 'Product created successfully',
         product: newProduct
       });
     }
  
-    return respond(405, {
+    // UPDATE: Modify an existing product
+    if (method === 'PUT') {
+      const id = getId(params);
+      const index = products.findIndex(item => item.id === id);
+ 
+      if (index === -1) {
+        return response(404, {
+          success: false,
+          message: 'Product not found'
+        });
+      }
+ 
+      const body = getBody(params);
+ 
+      if (!validProduct(body)) {
+        return response(400, {
+          success: false,
+          message: 'Provide a valid name, positive price and category'
+        });
+      }
+ 
+      products[index] = {
+        id,
+        name: body.name.trim(),
+        price: Number(body.price),
+        category: body.category.trim()
+      };
+ 
+      return response(200, {
+        success: true,
+        message: 'Product updated successfully',
+        product: products[index]
+      });
+    }
+ 
+    // DELETE: Remove a product
+    if (method === 'DELETE') {
+      const id = getId(params);
+      const index = products.findIndex(item => item.id === id);
+ 
+      if (index === -1) {
+        return response(404, {
+          success: false,
+          message: 'Product not found'
+        });
+      }
+ 
+      const deletedProduct = products.splice(index, 1)[0];
+ 
+      return response(200, {
+        success: true,
+        message: 'Product deleted successfully',
+        product: deletedProduct
+      });
+    }
+ 
+    return response(405, {
       success: false,
-      message: 'Method not allowed. Use GET or POST.'
+      message: 'Method not allowed'
     });
  
   } catch (error) {
     logger.error(error);
  
-    if (error instanceof SyntaxError) {
-      return respond(400, {
+    return response(
+      error instanceof SyntaxError ? 400 : 500,
+      {
         success: false,
-        message: 'Invalid JSON request body'
-      });
-    }
- 
-    return respond(500, {
-      success: false,
-      message: 'Internal server error'
-    });
+        message: error instanceof SyntaxError
+          ? 'Invalid JSON request body'
+          : 'Internal server error'
+      }
+    );
   }
 }
  
